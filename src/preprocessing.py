@@ -6,6 +6,7 @@ Everybody in the team must use `train_test_split_by_user` with the same
 seed, so Member 4 can compare all models fairly on the same test data.
 """
 import os
+import ssl
 import urllib.request
 import zipfile
 
@@ -21,7 +22,15 @@ def download_movielens(raw_dir="data/raw"):
     zip_path = os.path.join(raw_dir, "ml-latest-small.zip")
     if not os.path.exists(zip_path):
         print("Downloading MovieLens ...")
-        urllib.request.urlretrieve(DATA_URL, zip_path)
+        try:
+            urllib.request.urlretrieve(DATA_URL, zip_path)
+        except Exception:
+            # Some machines (e.g. Colab) cannot verify GroupLens' SSL certificate.
+            # The file is public data, so we retry without certificate verification.
+            print("SSL check failed, retrying without certificate verification ...")
+            context = ssl._create_unverified_context()
+            with urllib.request.urlopen(DATA_URL, context=context) as response, open(zip_path, "wb") as out:
+                out.write(response.read())
     with zipfile.ZipFile(zip_path) as z:
         z.extractall(raw_dir)
 
