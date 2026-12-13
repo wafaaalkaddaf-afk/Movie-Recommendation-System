@@ -134,6 +134,8 @@ def evaluate_diversity(model, user_ids, movies, train=None, k=10):
             ids = model.recommend(u, k=k)["movieId"].tolist()
         except (KeyError, ValueError):
             continue
+        if not ids:                                    # model returned nothing for this user -> skip it
+            continue
         div.append(intra_list_diversity(ids, gs))
         ngen.append(len(set().union(*[gs.get(m, set()) for m in ids])) if ids else 0)
         if pop is not None:
