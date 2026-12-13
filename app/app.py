@@ -122,7 +122,15 @@ with tab_rec:
                 recs = recs[mask]
             recs = recs.head(k)
             if recs.empty:
-                st.warning("No recommendations matched. Remove the genre filter or add more rated movies.")
+                if genre_filter:
+                    st.warning("No recommendations matched. Remove the genre filter or add more rated movies.")
+                elif len(set(user_ratings.values())) == 1:
+                    st.warning("This model compares the *differences* between your ratings, and all of them are "
+                               "identical, so it found no similar users. Give some movies different ratings, "
+                               "or pick another model.")
+                else:
+                    st.warning("The model found no recommendations for these movies. Add more rated movies "
+                               "or choose another model.")
             else:
                 show = recs[["title", "genres"] + [c for c in ("predicted_rating", "score", "support") if c in recs]]
                 st.subheader(f"Top {len(recs)} for you - {model_name}")
@@ -142,11 +150,13 @@ with tab_rec:
                     prof = model.profile_from_ratings(user_ratings)
                     st.write("Your strongest genres: " + ", ".join(f"**{g}** ({v:+.2f})" for g, v in model.top_genres(prof, 4)))
                 elif kind == "Item-based":
-                    anchor = max(user_ratings, key=user_ratings.get)
-                    sim = model.similar_movies(anchor, 5)
-                    sim["title"] = sim["movieId"].map(id_to_title)
-                    st.write(f"Movies whose rating pattern is closest to your favourite, **{id_to_title[anchor]}**:")
-                    st.dataframe(sim[["title", "similarity"]].round(3), hide_index=True)
+                    known = {m: r for m, r in user_ratings.items() if m in model.matrix.movie_index}
+                    if known:
+                        anchor = max(known, key=known.get)
+                        sim = model.similar_movies(anchor, 5)
+                        sim["title"] = sim["movieId"].map(id_to_title)
+                        st.write(f"Movies whose rating pattern is closest to your favourite, **{id_to_title[anchor]}**:")
+                        st.dataframe(sim[["title", "similarity"]].round(3), hide_index=True)
                 elif kind == "User-based":
                     st.write("Each score is the average opinion of the users most similar to you, adjusted for how "
                              "generous each of them is. **support** = how many such users rated the movie.")
